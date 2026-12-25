@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LaMEM.jl Studio &amp; Quest — Interactive Geodynamics</title>
+  <style>
+    :root {
+      --bg: #080c14;
+      --panel: #111827;
+      --panel-2: #1a2335;
+      --panel-3: #243047;
+      --border: #2e3b52;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #a855f7;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: var(--sans); min-height: 100vh; overflow-x: hidden;
+    }
+    button, select, input, textarea { touch-action: manipulation; font-family: inherit; }
+
+    /* LANDING / MODE SELECT */
+    #homeScreen {
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px 16px;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(168, 85, 247, 0.16), transparent 45%),
+        radial-gradient(circle at 82% 78%, rgba(56, 189, 248, 0.15), transparent 45%),
+        var(--bg);
+    }
+    .home-hero { text-align: center; max-width: 700px; margin-bottom: 26px; }
+    .home-logo {
+      width: 60px; height: 60px; border-radius: 15px;
+      background: linear-gradient(135deg, #a855f7, #38bdf8);
+      color: #080c14; font-weight: 900; font-size: 26px;
+      display: grid; place-items: center; margin: 0 auto 14px;
+      box-shadow: 0 12px 30px rgba(168, 85, 247, 0.28);
+    }
+    .home-hero h1 { margin: 0 0 8px; font-size: clamp(24px, 5vw, 36px); letter-spacing: -0.02em; }
+    .home-hero p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+
+    .mode-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 16px; max-width: 760px; width: 100%;
+    }
+    .mode-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px; text-align: left; cursor: pointer;
+      display: flex; flex-direction: column; gap: 10px; color: var(--text);
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .mode-card:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 12px 28px rgba(0,0,0,0.45); }
+    .mode-card:active { transform: scale(0.98); }
+    .mode-icon { font-size: 34px; }
+    .mode-card h2 { margin: 0; font-size: 20px; }
+    .mode-card p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; flex: 1; }
+    .mode-cta { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--accent); }
+
+    /* WORKSPACE SHELL */
+    #appShell { display: none; flex-direction: column; min-height: 100vh; }
+    #appShell.active { display: flex; }
+
+    .topbar {
+      background: #0f1624; border-bottom: 1px solid var(--border);
+      padding: 8px 12px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .brand-mini { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; padding-right: 4px; }
+    .brand-mini-dot {
+      width: 24px; height: 24px; border-radius: 6px;
+      background: linear-gradient(135deg, #a855f7, #38bdf8);
+      color: #080c14; display: grid; place-items: center; font-weight: 900; font-size: 12px;
+    }
+
+    .btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 7px 10px; min-height: 36px; border-radius: 7px; font-size: 12px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; user-select: none;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); background: var(--panel-3); }
+    .btn:active:not(:disabled) { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, #7c3aed, #0284c7); border-color: transparent; color: #fff; }
+    .btn-success { background: #16a34a; border-color: transparent; color: #fff; }
+    .btn-warn { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.5); color: #fde68a; }
+    .btn-danger { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+    .btn.active { outline: 2px solid var(--accent); background: rgba(56, 189, 248, 0.22); }
+
+    select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 6px 8px; min-height: 36px; font-size: 12.5px;
+    }
+
+    .game-bar {
+      background: #131c2e; border-bottom: 1px solid var(--border);
+      padding: 8px 12px; display: none; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .game-bar.visible { display: flex; }
+    .level-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .level-pill {
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+      padding: 6px 11px; min-height: 34px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .level-pill.active { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #e0f2fe; }
+    .level-pill.done::after { content: " ✓"; color: var(--success); }
+
+    /* PHOTOSHOP-LIKE STUDIO GRID */
+    .studio-body {
+      flex: 1; display: grid;
+      grid-template-columns: 184px minmax(0, 1fr) 325px;
+      grid-template-rows: minmax(360px, 1fr) auto;
+      grid-template-areas:
+        "left center right"
+        "bottom bottom bottom";
+      gap: 8px; padding: 8px;
+    }
+    @media (max-width: 1040px) {
+      .studio-body {
+        grid-template-columns: 1fr; grid-template-rows: auto;
+        grid-template-areas: "left" "center" "right" "bottom";
+      }
+    }
+
+    .dock {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      display: flex; flex-direction: column; overflow: hidden; min-width: 0;
+    }
+    .dock-left { grid-area: left; }
+    .dock-center { grid-area: center; }
+    .dock-right { grid-area: right; }
+    .dock-bottom { grid-area: bottom; }
+
+    .dock-header {
+      padding: 8px 11px; background: rgba(30, 41, 59, 0.85); border-bottom: 1px solid var(--border);
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #cbd5e1;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+
+    /* LEFT TOOLS PALETTE */
+    .tools-scroll { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .tool-btn-stack { display: flex; flex-direction: column; gap: 6px; }
+    .tool-btn { width: 100%; justify-content: flex-start; padding: 8px 10px; }
+    .swatch-grid { display: flex; flex-direction: column; gap: 5px; }
+    @media (max-width: 1040px) {
+      .tools-scroll { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .tool-btn-stack, .swatch-grid { flex-direction: row; flex-wrap: wrap; }
+      .tool-btn { width: auto; }
+    }
+
+    .unit-chip {
+      display: flex; align-items: center; gap: 7px; padding: 6px 9px; min-height: 34px;
+      border-radius: 7px; border: 1px solid var(--border); background: var(--panel-2);
+      color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .unit-chip.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.18); }
+    .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.35); flex-shrink: 0; }
+
+    .ctrl-box {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 12px;
+    }
+
+    /* CENTER VIEWPORT + TIMEBAR */
+    .canvas-stage {
+      flex: 1; background: #060911; padding: 10px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    canvas#geoCanvas {
+      width: 100%; max-width: 880px; aspect-ratio: 16 / 10;
+      border-radius: 8px; border: 1px solid var(--border); background: #020617;
+      display: block; cursor: crosshair; touch-action: none; transition: box-shadow 0.25s ease;
+    }
+    canvas#geoCanvas.compute-flash { box-shadow: 0 0 0 3px #a855f7, 0 0 24px rgba(168, 85, 247, 0.5); }
+
+    .time-bar {
+      width: 100%; max-width: 880px; margin-top: 8px;
+      background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .time-bar input[type="range"] { flex: 1; min-width: 110px; }
+
+    .stage-status {
+      width: 100%; max-width: 880px; margin-top: 7px;
+      font-family: var(--mono); font-size: 11.5px; color: #7dd3fc;
+      background: #0c1322; border: 1px solid var(--border); border-radius: 6px;
+      padding: 7px 10px; word-break: break-word;
+    }
+
+    /* RIGHT DOCK */
+    .right-scroll { padding: 10px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+    .mission-panel {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; font-size: 12.5px; line-height: 1.5;
+    }
+    .mission-panel h3 { margin: 0 0 5px; font-size: 14.5px; color: #f8fafc; }
+    .mission-panel p { margin: 0 0 8px; color: #cbd5e1; }
+    .concept-note {
+      background: rgba(168, 85, 247, 0.1); border-left: 3px solid var(--accent-2);
+      padding: 6px 8px; font-size: 11.5px; color: #e9d5ff; margin-bottom: 8px;
+    }
+    .progress-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .progress-bar { flex: 1; min-width: 80px; height: 9px; background: #0f172a; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #f59e0b, #22c55e); transition: width 0.25s; }
+    .toast { margin-top: 8px; padding: 7px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; display: none; }
+    .toast.win { display: block; background: rgba(34,197,94,0.16); border: 1px solid rgba(34,197,94,0.5); color: #86efac; }
+    .toast.warn { display: block; background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.5); color: #fde68a; }
+
+    .layer-item {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .layer-item.selected { border-color: var(--accent); }
+    .layer-title { font-family: var(--mono); font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .layer-sub { font-size: 11px; color: var(--muted); }
+    .layer-btns { display: flex; gap: 4px; flex-wrap: wrap; }
+    .layer-btns .btn { padding: 4px 8px; min-height: 29px; font-size: 11px; }
+
+    .phase-row {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px; display: flex; flex-direction: column; gap: 6px; font-size: 12px;
+    }
+    .phase-slider-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; }
+    .phase-slider-row input[type="range"] { flex: 1; min-width: 70px; }
+
+    /* BOTTOM DOCK: TWO-WAY JULIA CODE EDITOR */
+    .sync-pill {
+      font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 999px;
+      background: rgba(34, 197, 94, 0.15); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .sync-pill.err { background: rgba(245, 158, 11, 0.16); color: #fde68a; border-color: rgba(245, 158, 11, 0.45); }
+    textarea#codeEditor {
+      width: 100%; min-height: 230px; background: #050811; color: #e2e8f0;
+      border: none; padding: 12px 14px; font-family: var(--mono); font-size: 12.5px;
+      line-height: 1.5; resize: vertical; outline: none; tab-size: 4;
+    }
+    textarea#codeEditor[readonly] { color: #cbd5e1; background: #070b14; }
+
+    /* MODALS */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.85);
+      display: none; align-items: center; justify-content: center; z-index: 9999; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      max-width: 780px; width: 100%; overflow: hidden; display: flex; flex-direction: column; max-height: 90vh;
+    }
+    .modal-body { padding: 14px; overflow-y: auto; font-size: 13px; line-height: 1.55; }
+    .modal-body code {
+      background: var(--panel-2); padding: 2px 5px; border-radius: 4px;
+      font-family: var(--mono); color: #d8b4fe; font-size: 11.5px; word-break: break-word;
+    }
+    #plotPreviewImg { width: 100%; border-radius: 6px; border: 1px solid var(--border); background: #fff; display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- 1. STARTUP MODE SELECTOR -->
+  <section id="homeScreen">
+    <div class="home-hero">
+      <div class="home-logo">L</div>
+      <h1>LaMEM.jl Interactive Studio</h1>
+      <p>Learn 3D/2D geodynamic modeling with Julia’s <strong>LaMEM.jl</strong> &amp; <strong>GeophysicalModelGenerator</strong>. Master grids, rheology phases, Stokes plumes, and lithospheric extension—with two-way live Julia code sync and publication plot export.</p>
+    </div>
+
+    <div class="mode-grid">
+      <button type="button" class="mode-card" id="btnChooseGame">
+        <div class="mode-icon">🌋</div>
+        <h2>Play Game (Missions)</h2>
+        <p>Solve 4 interactive geodynamics challenges: place geometry primitives, tune density &amp; viscosity for Stokes plumes, fix overwrite stacks, and stretch lithosphere.</p>
+        <div class="mode-cta">Start Mission 1 →</div>
+      </button>
+
+      <button type="button" class="mode-card" id="btnChooseSandbox">
+        <div class="mode-icon">🧪</div>
+        <h2>Sandbox Studio (IDE)</h2>
+        <p>Photoshop-style geodynamics CAD: left tools (<code>add_box!</code>, <code>add_sphere!</code>), right Phases &amp; Geometry Layers, time-step animation, two-way Julia code editor, and PNG export.</p>
+        <div class="mode-cta">Open Sandbox →</div>
+      </button>
+    </div>
+  </section>
+
+  <!-- 2. MAIN WORKSPACE -->
+  <div id="appShell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mini">
+          <div class="brand-mini-dot">L</div>
+          <span id="modeTitleBadge">LaMEM.jl Studio</span>
+        </div>
+        <button type="button" class="btn" id="btnHome">🏠 Menu</button>
+        <button type="button" class="btn" id="btnSwitchMode">⇄ Switch Mode</button>
+        <button type="button" class="btn" id="btnUndo" disabled>↶ Undo</button>
+        <button type="button" class="btn" id="btnRedo" disabled>↷ Redo</button>
+        <select id="selPreset" style="display:none;" aria-label="Load Preset">
+          <option value="">Load Preset...</option>
+          <option value="diapir">Preset: Rayleigh-Taylor Diapir</option>
+          <option value="stokes">Preset: Stokes Sinking Sphere</option>
+          <option value="rifting">Preset: Lithospheric Rifting</option>
+          <option value="subduction">Preset: Subducting Slab</option>
+          <option value="blank">Preset: Clean Domain</option>
+        </select>
+      </div>
+
+      <div class="topbar-right">
+        <select id="selField" aria-label="Field Overlay">
+          <option value="phase">Field: Phase ID</option>
+          <option value="rho">Field: Density (ρ)</option>
+          <option value="eta">Field: log₁₀(Viscosity η)</option>
+        </select>
+        <button type="button" class="btn active" id="btnView2D">2D Section</button>
+        <button type="button" class="btn" id="btnView3D">3D Block</button>
+        <label style="font-size:12px; color:var(--muted); display:flex; align-items:center; gap:4px; cursor:pointer;">
+          <input type="checkbox" id="chkVec" checked /> Vectors
+        </label>
+        <button type="button" class="btn btn-primary" id="btnRunLaMEM">⚡ run_lamem()</button>
+        <button type="button" class="btn btn-success" id="btnExportPlot">📥 Plot Output</button>
+        <button type="button" class="btn" id="btnGuide">📖 Guide</button>
+      </div>
+    </header>
+
+    <!-- GAME MISSION BAR -->
+    <div class="game-bar" id="gameBar">
+      <div class="level-pills" id="levelPills"></div>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <span id="xpBadge" style="font-size:12px; color:var(--accent); font-weight:700; margin-right:6px;">XP: 0 / 400</span>
+        <button type="button" class="btn btn-warn" id="btnHint">💡 Hint</button>
+        <button type="button" class="btn" id="btnResetLevel">↺ Reset</button>
+      </div>
+    </div>
+
+    <div class="studio-body">
+      <!-- LEFT DOCK: TOOLS PALETTE -->
+      <aside class="dock dock-left">
+        <div class="dock-header">Tools</div>
+        <div class="tools-scroll">
+          <div class="tool-btn-stack">
+            <button type="button" class="btn tool-btn active" data-tool="move">✋ Move / Edit</button>
+            <button type="button" class="btn tool-btn" data-tool="box">▭ Add Box</button>
+            <button type="button" class="btn tool-btn" data-tool="sphere">● Add Sphere</button>
+            <button type="button" class="btn tool-btn" data-tool="layer">▬ Add Layer</button>
+            <button type="button" class="btn tool-btn btn-danger" data-tool="delete">🗑 Delete</button>
+          </div>
+
+          <div>
+            <div style="font-size:11px; color:var(--muted); font-weight:700; text-transform:uppercase; margin-bottom:6px;">Active Phase</div>
+            <div class="swatch-grid" id="phaseSwatchList"></div>
+          </div>
+
+          <div class="ctrl-box">
+            <div style="font-weight:700; color:var(--muted); font-size:11px; text-transform:uppercase;">Boundary Strain (ε̇ₓₓ)</div>
+            <select id="selBC" aria-label="Boundary Strain Rate">
+              <option value="0">0 (Buoyancy Only)</option>
+              <option value="1.5e-15">+1.5e-15 /s (Extension)</option>
+              <option value="-1.5e-15">-1.5e-15 /s (Compression)</option>
+            </select>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTER VIEWPORT -->
+      <main class="dock dock-center">
+        <div class="dock-header">
+          <span>Cross-Section (X: -100..100 km | Z: -100..0 km)</span>
+          <span id="coordReadout" style="font-family:var(--mono); color:var(--accent);">X: — km | Z: — km</span>
+        </div>
+        <div class="canvas-stage">
+          <canvas id="geoCanvas" width="960" height="600"></canvas>
+
+          <!-- TIMESTEP SCRUBBER / PLAYBACK -->
+          <div class="time-bar">
+            <button type="button" class="btn btn-primary" id="btnPlayPause">▶ Play</button>
+            <button type="button" class="btn" id="btnStepReset">⏮ t=0</button>
+            <input type="range" id="rngTime" min="0" max="15" step="1" value="0" />
+            <span id="lblTime" style="font-family:var(--mono); font-size:12px; min-width:128px; text-align:right;">Step 0/15 (0.0 Myr)</span>
+          </div>
+
+          <div class="stage-status" id="simLog">Ready. Tap shapes to drag at t=0, or press ▶ Play to simulate geodynamic evolution!</div>
+        </div>
+      </main>
+
+      <!-- RIGHT DOCK: MISSION + GEOMETRY STACK + PHASE RHEOLOGY -->
+      <aside class="dock dock-right">
+        <div class="dock-header">
+          <span id="rightDockTitle">Geometry &amp; Phases</span>
+        </div>
+        <div class="right-scroll">
+          <div class="mission-panel" id="missionPanel">
+            <h3 id="missionTitle">Mission</h3>
+            <p id="missionDesc"></p>
+            <div class="concept-note" id="missionConcept"></div>
+            <div class="progress-row" id="progressRow">
+              <span style="font-size:11.5px; color:var(--muted);">Targets:</span>
+              <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+              <span id="progressText" style="font-size:12px; font-weight:700; font-family:var(--mono);">0%</span>
+              <button type="button" class="btn btn-success" id="btnNextLevel" style="display:none;">Next →</button>
+            </div>
+            <div class="toast" id="statusToast"></div>
+          </div>
+
+          <div>
+            <div style="font-size:11px; color:var(--muted); font-weight:700; text-transform:uppercase; margin-bottom:6px;">
+              Geometry Stack (1 → N: Later Overwrites)
+            </div>
+            <div id="geomList" style="display:flex; flex-direction:column; gap:6px;"></div>
+          </div>
+
+          <div>
+            <div style="font-size:11px; color:var(--muted); font-weight:700; text-transform:uppercase; margin-bottom:6px;">
+              Phase Rheology (`Phase(...)`)
+            </div>
+            <div id="phaseInspector" style="display:flex; flex-direction:column; gap:6px;"></div>
+            <div id="addPhaseBox" style="display:flex; gap:6px; margin-top:7px;">
+              <input type="text" id="inpNewPhase" placeholder="New phase (e.g. basalt)" maxlength="16"
+                style="flex:1; min-width:0; background:#0f172a; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:6px 8px; font-size:12px;" />
+              <button type="button" class="btn" id="btnAddPhase">+ Phase</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- BOTTOM DOCK: TWO-WAY LIVE JULIA CODE EDITOR -->
+      <section class="dock dock-bottom">
+        <div class="dock-header">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span>LaMEM.jl Julia Code (Two-Way Live Sync)</span>
+            <span class="sync-pill" id="codeSyncPill">✓ Synced with View</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <label id="lblAutoCodeSync" style="font-size:11.5px; color:var(--muted); display:flex; align-items:center; gap:4px; cursor:pointer;">
+              <input type="checkbox" id="chkAutoCodeSync" checked /> Auto-Sync Edits
+            </label>
+            <button type="button" class="btn btn-primary" id="btnRunCode">▶ Run Code → View</button>
+            <button type="button" class="btn" id="btnCopyCode">📋 Copy Julia</button>
+          </div>
+        </div>
+        <textarea id="codeEditor" spellcheck="false"></textarea>
+      </section>
+    </div>
+  </div>
+
+  <!-- PLOT EXPORT PREVIEW MODAL -->
+  <div class="modal-backdrop" id="plotModal">
+    <div class="modal-card">
+      <div class="dock-header">
+        <span>Publication Cross-Section Output (`Plots.jl` / Matplotlib Style)</span>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-success" id="btnDownloadPlotNow">⬇ Download PNG</button>
+          <button type="button" class="btn" id="btnClosePlot">✕ Close</button>
+        </div>
+      </div>
+      <div class="modal-body" style="background:#080c14;">
+        <img id="plotPreviewImg" alt="LaMEM Cross Section Output" />
+        <p style="color:var(--muted); font-size:12px; margin:8px 0 0;">
+          Mobile tip: Tap <strong>Download PNG</strong> or long-press the image above to save it to your gallery.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- GUIDE MODAL -->
+  <div class="modal-backdrop" id="guideModal">
+    <div class="modal-card">
+      <div class="dock-header">
+        <span>LaMEM.jl Quick Guide</span>
+        <button type="button" class="btn" id="btnCloseGuide">✕ Close</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>1. Model &amp; Grid:</strong><br>
+        <code>model = Model(Grid(nel=(64,1,32), x=[-100,100], y=[-10,10], z=[-100,0]), Time(nstep_max=15, dt=0.6), BoundaryConditions(exx_num_periods=1, exx_strain_rates=[0.0]))</code></p>
+        <p><strong>2. Phases (Density &amp; Viscosity):</strong><br>
+        <code>Phase(ID=0, Name="mantle", eta=1e21, rho=3250)</code><br>
+        Lighter phases (<code>rho &lt; matrix</code>) rise as plumes/diapirs; denser phases sink! Lower <code>eta</code> flows faster.</p>
+        <p><strong>3. Geometry Primitives (GeophysicalModelGenerator):</strong><br>
+        • <code>add_box!(model; xlim=[-100, 100], ylim=[-10, 10], zlim=[-30, 0], phase=ConstantPhase(1))</code><br>
+        • <code>add_sphere!(model; cen=(0, 0, -70), radius=18, phase=ConstantPhase(2))</code><br>
+        Later geometry commands overwrite earlier ones!</p>
+        <p><strong>4. Run &amp; Visualize:</strong><br>
+        <code>run_lamem(model, 1)</code> &nbsp;|&nbsp; Two-way editing works directly in the bottom Julia editor!</p>
+      </div>
+    </div>
+  </div>
+
+<script>
+function startLaMEMStudio() {
+  const DOMAIN = { xMin: -100, xMax: 100, zMin: -100, zMax: 0 };
+  const EXTRA_COLORS = ["#ec4899", "#06b6d4", "#84cc16", "#eab308", "#14b8a6", "#f97316"];
+
+  const state = {
+    appMode: "home",
+    levelIdx: 0,
+    completed: new Set(),
+    tool: "move",
+    activePhaseId: 2,
+    viewMode: "2d",
+    fieldMode: "phase", // 'phase' | 'rho' | 'eta'
+    showVectors: true,
+    autoCodeSync: true,
+    showHint: false,
+
+    // Model parameters
+    nstepMax: 15,
+    dtMyr: 0.6,
+    exx: 0.0,
+    currentStep: 0,
+    isPlaying: false,
+    playTimer: null,
+
+    phases: [],     // { id, name, rho, eta, color }
+    geoms: [],      // { type: 'box'|'sphere', x1, x2, z1, z2, cx, cz, r, phaseId, visible }
+    targets: [],
+    selectedGeomIdx: null,
+    dragging: null,
+    dragOffset: { dx: 0, dz: 0 },
+    hover: null,
+
+    history: [],
+    redoStack: [],
+
+    // Precomputed simulation frames [0..nstepMax]
+    gridW: 96,
+    gridH: 48,
+    frames: [],     // each: { phaseGrid, vxGrid, vzGrid }
+    lastPlotUrl: ""
+  };
+
+  const LEVELS = [
+    {
+      id: 1,
+      short: "1. Geometry",
+      title: "Mission 1: Place Anomaly (add_sphere!)",
+      desc: "In LaMEM.jl, shapes are added with add_sphere! and add_box!. Right now, the light plume sphere is at X=-60, Z=-25 km. Drag it into the deep mantle target at (0, -70) km!",
+      concept: "LaMEM coordinates use Z=0 km at Earth's surface and Z=-100 km at depth.",
+      hint: "Touch & drag the orange circle at (-60, -25) down to the yellow dashed target at (0, -70)!",
+      init: () => ({
+        nstepMax: 15, dtMyr: 0.6, exx: 0.0, step: 0,
+        phases: [
+          { id: 0, name: "mantle", rho: 3250, eta: 1e21, color: "#2563eb" },
+          { id: 1, name: "crust",  rho: 2800, eta: 1e20, color: "#10b981" },
+          { id: 2, name: "plume",  rho: 2950, eta: 1e19, color: "#f59e0b" }
+        ],
+        geoms: [
+          { type: "box", x1: -100, x2: 100, z1: -100, z2: 0, phaseId: 0, visible: true },
+          { type: "box", x1: -100, x2: 100, z1: -22,  z2: 0, phaseId: 1, visible: true },
+          { type: "sphere", cx: -60, cz: -25, r: 16, phaseId: 2, visible: true }
+        ],
+        targets: [
+          { x: 0,   z: -70, phaseId: 2, label: "Move Plume Here" },
+          { x: -60, z: -25, phaseId: 0, label: "Clear Mantle" },
+          { x: 0,   z: -10, phaseId: 1, label: "Intact Crust" }
+        ]
+      })
+    },
+    {
+      id: 2,
+      short: "2. Buoyancy",
+      title: "Mission 2: Stokes Buoyancy (rho & eta)",
+      desc: "Press ▶ Play! Notice the plume sphere sits stuck at the bottom because its density (rho=3250) matches the mantle and its viscosity is too high (1e22). Lower plume rho ≤ 3000 and eta ≤ 1e19, then play to Step 15 so it rises to Z=-35 km!",
+      concept: "Stokes velocity scales as Δρ / η: lighter & softer anomalies rise rapidly!",
+      hint: "In the Phase Rheology panel (Right), drag 'plume' rho down to ~2950 and log10(eta) to 19.0, then drag the Time slider to Step 15!",
+      init: () => ({
+        nstepMax: 15, dtMyr: 0.7, exx: 0.0, step: 0,
+        phases: [
+          { id: 0, name: "mantle", rho: 3250, eta: 1e21, color: "#2563eb" },
+          { id: 2, name: "plume",  rho: 3250, eta: 1e22, color: "#f59e0b" }
+        ],
+        geoms: [
+          { type: "box", x1: -100, x2: 100, z1: -100, z2: 0, phaseId: 0, visible: true },
+          { type: "sphere", cx: 0, cz: -75, r: 17, phaseId: 2, visible: true }
+        ],
+        targets: [
+          { x: 0, z: -32, phaseId: 2, label: "Rise Here (t=15)" },
+          { x: 0, z: -85, phaseId: 0, label: "Vacated Base" }
+        ],
+        requireFinalStep: true
+      })
+    },
+    {
+      id: 3,
+      short: "3. Overwrite",
+      title: "Mission 3: Geometry Order (add_box! + add_sphere!)",
+      desc: "In LaMEM.jl, geometry primitives execute top-to-bottom and LATER primitives overwrite earlier ones. Right now the crust box overwrites the plume! Move the plume sphere BELOW the crust box in Geometry Stack (↓).",
+      concept: "Always add background layers first, and intrusive/cross-cutting anomalies last.",
+      hint: "In Geometry Stack (Right), tap '↓' on the 'sphere (plume)' item so it becomes #3!",
+      init: () => ({
+        nstepMax: 15, dtMyr: 0.6, exx: 0.0, step: 0,
+        phases: [
+          { id: 0, name: "mantle", rho: 3250, eta: 1e21, color: "#2563eb" },
+          { id: 1, name: "crust",  rho: 2800, eta: 1e20, color: "#10b981" },
+          { id: 2, name: "plume",  rho: 2950, eta: 1e19, color: "#f59e0b" }
+        ],
+        geoms: [
+          { type: "box", x1: -100, x2: 100, z1: -100, z2: 0, phaseId: 0, visible: true },
+          { type: "sphere", cx: 0, cz: -20, r: 18, phaseId: 2, visible: true },
+          { type: "box", x1: -100, x2: 100, z1: -32,  z2: 0, phaseId: 1, visible: true }
+        ],
+        targets: [
+          { x: 0,   z: -16, phaseId: 2, label: "Exposed Plume" },
+          { x: -65, z: -16, phaseId: 1, label: "Crust Flank" },
+          { x: 0,   z: -70, phaseId: 0, label: "Mantle" }
+        ]
+      })
+    },
+    {
+      id: 4,
+      short: "4. Rifting",
+      title: "Mission 4: Lithospheric Extension (BoundaryConditions)",
+      desc: "A 30 km thick crust sits over mantle with a weak rift seed in the center. Switch Boundary Strain (Left) to '+1.5e-15 /s (Extension)' and advance time to Step 15 so the crust thins/necks and mantle upwells into the rift!",
+      concept: "LaMEM BoundaryConditions(exx_strain_rates=[...]) drives pure-shear extension or compression.",
+      hint: "Change 'Boundary Strain' (Left dock) to '+1.5e-15 /s (Extension)', then press ▶ Play or drag the Time slider to Step 15!",
+      init: () => ({
+        nstepMax: 15, dtMyr: 0.7, exx: 0.0, step: 0,
+        phases: [
+          { id: 0, name: "mantle", rho: 3250, eta: 1e21, color: "#2563eb" },
+          { id: 1, name: "crust",  rho: 2800, eta: 1e20, color: "#10b981" },
+          { id: 3, name: "seed",   rho: 2800, eta: 1e18, color: "#ef4444" }
+        ],
+        geoms: [
+          { type: "box", x1: -100, x2: 100, z1: -100, z2: 0, phaseId: 0, visible: true },
+          { type: "box", x1: -100, x2: 100, z1: -32,  z2: 0, phaseId: 1, visible: true },
+          { type: "sphere", cx: 0, cz: -14, r: 6, phaseId: 3, visible: true }
+        ],
+        targets: [
+          { x: 0,   z: -24, phaseId: 0, label: "Upwelled Mantle" },
+          { x: -75, z: -15, phaseId: 1, label: "Crust Flank" }
+        ],
+        requireFinalStep: true
+      })
+    }
+  ];
+
+  function getPresetData(name) {
+    if (name === "diapir") {
+      return {
+        nstepMax: 15, dtMyr: 0.7, exx: 0.0, step: 0,
+        phases: [
+          { id: 0, name: "mantle", rho: 3250, eta: 1e21, color: "#2563eb" },
+          { id: 1, name: "crust",  rho: 2800, eta: 1e20, color: "#10b981" },
+          { id: 2, name: "plume",  rho: 2920, eta: 1e19, color: "#f59e0b" }
+        ],
+        geoms: [
+          { type: "box", x1: -100, x2: 100, z1: -100, z2: 0, phaseId: 0, visible: true },
+          { type: "box", x1: -100, x2: 100, z1: -20,  z2: 0, phaseId: 1, visible: true },
+          { type: "sphere", cx: 0, cz: -75, r: 17, phaseId: 2, visible: true }
+        ]
+      };
+    }
+    if (name === "stokes") {
+      return {
+        nstepMax: 15, dtMyr: 0.7, exx: 0.0, step: 0,
+        phases: [
+          { id: 0, name: "mantle", rho: 3100, eta: 1e20, color: "#2563eb" },
+          { id: 2, name: "slab_ball", rho: 3450, eta: 1e22, color: "#ef4444" }
+        ],
+        geoms: [
+          { type: "box", x1: -100, x2: 100, z1: -100, z2: 0, phaseId: 0, visible: true },
+          { type: "sphere", cx: 0, cz: -22, r: 16, phaseId: 2, visible: true }
+        ]
+      };
+    }
+    if (name === "rifting") {
+      const d = LEVELS[3].init();
+      d.exx = 1.5e-15;
+      return d;
+    }
+    if (name === "subduction") {
+      return {
+        nstepMax: 15, dtMyr: 0.7, exx: -1.5e-15, step: 0,
+        phases: [
+          { id: 0, name: "asthenosphere", rho: 3200, eta: 1e20, color: "#2563eb" },
+          { id: 1, name: "lithosphere",   rho: 3340, eta: 1e22, color: "#6366f1" },
+          { id: 2, name: "crust",         rho: 2800, eta: 1e20, color: "#10b981" }
+        ],
+        geoms: [
+          { type: "box", x1: -100, x2: 100, z1: -100, z2: 0, phaseId: 0, visible: true },
+          { type: "box", x1: -100, x2: 100, z1: -25,  z2: 0, phaseId: 2, visible: true },
+          { type: "box", x1: -45,  x2: 20,  z1: -65,  z2: -15, phaseId: 1, visible: true }
+        ]
+      };
+    }
+    return {
+      nstepMax: 15, dtMyr: 0.6, exx: 0.0, step: 0,
+      phases: [
+        { id: 0, name: "mantle", rho: 3250, eta: 1e21, color: "#2563eb" },
+        { id: 1, name: "crust",  rho: 2800, eta: 1e20, color: "#10b981" },
+        { id: 2, name: "plume",  rho: 2950, eta: 1e19, color: "#f59e0b" }
+      ],
+      geoms: [
+        { type: "box", x1: -100, x2: 100, z1: -100, z2: 0, phaseId: 0, visible: true },
+        { type: "box", x1: -100, x2: 100, z1: -25,  z2: 0, phaseId: 1, visible: true }
+      ]
+    };
+  }
+
+  function getPhaseById(id) {
+    return state.phases.find(p => p.id === id) || state.phases[0] || { id: 0, name: "matrix", rho: 3200, eta: 1e21, color: "#2563eb" };
+  }
+
+  function logMsg(msg) {
+    document.getElementById("simLog").textContent = msg;
+  }
+
+  function updateHistoryButtons() {
+    document.getElementById("btnUndo").disabled = state.history.length === 0;
+    document.getElementById("btnRedo").disabled = state.redoStack.length === 0;
+  }
+
+  function pushHistory() {
+    state.history.push(JSON.stringify({
+      phases: state.phases, geoms: state.geoms, exx: state.exx, nstepMax: state.nstepMax, dtMyr: state.dtMyr
+    }));
+    if (state.history.length > 35) state.history.shift();
+    state.redoStack = [];
+    updateHistoryButtons();
+  }
+
+  // =========================================================
+  // MARKER-IN-CELL + STREAMFUNCTION STOKES & STRAIN SOLVER
+  // =========================================================
+  function evaluateInitialPhaseAt(x, z) {
+    let pid = state.phases[0]?.id ?? 0;
+    for (const g of state.geoms) {
+      if (!g.visible) continue;
+      if (g.type === "box") {
+        const minX = Math.min(g.x1, g.x2), maxX = Math.max(g.x1, g.x2);
+        const minZ = Math.min(g.z1, g.z2), maxZ = Math.max(g.z1, g.z2);
+        if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) pid = g.phaseId;
+      } else if (g.type === "sphere") {
+        if (Math.hypot(x - g.cx, z - g.cz) <= g.r) pid = g.phaseId;
+      }
+    }
+    return pid;
+  }
+
+  function runLaMEMSimulation(flash = false, skipCodeOverwrite = false) {
+    const t0 = performance.now();
+    const W = state.gridW, H = state.gridH;
+    const dx = (DOMAIN.xMax - DOMAIN.xMin) / W;
+    const dz = (DOMAIN.zMax - DOMAIN.zMin) / H;
+
+    // 1. Initialize 2x2 Markers per cell (Marker-in-Cell!)
+    const mPerAxis = 2;
+    const numM = W * H * mPerAxis * mPerAxis;
+    const mx = new Float32Array(numM);
+    const mz = new Float32Array(numM);
+    const mp = new Int16Array(numM);
+
+    let mIdx = 0;
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) {
+        for (let sj = 0; sj < mPerAxis; sj++) {
+          for (let si = 0; si < mPerAxis; si++) {
+            const x = DOMAIN.xMin + (i + (si + 0.5) / mPerAxis) * dx;
+            const z = DOMAIN.zMin + (j + (sj + 0.5) / mPerAxis) * dz;
+            mx[mIdx] = x;
+            mz[mIdx] = z;
+            mp[mIdx] = evaluateInitialPhaseAt(x, z);
+            mIdx++;
+          }
+        }
+      }
+    }
+
+    const rhoGrid = new Float32Array(W * H);
+    const etaGrid = new Float32Array(W * H);
+    const psi = new Float32Array(W * H);
+    const frames = [];
+
+    const phaseMap = {};
+    state.phases.forEach(p => { phaseMap[p.id] = p; });
+
+    function splatMarkersToGrid() {
+      const counts = new Map();
+      const pGrid = new Int16Array(W * H);
+      // Fast voting: store count per phase per cell using flat array if few phases, or fallback
+      const bestPhase = new Int16Array(W * H).fill(-1);
+      const cellMarkers = Array.from({ length: W * H }, () => []);
+
+      for (let k = 0; k < numM; k++) {
+        const ci = Math.max(0, Math.min(W - 1, Math.floor((mx[k] - DOMAIN.xMin) / dx)));
+        const cj = Math.max(0, Math.min(H - 1, Math.floor((mz[k] - DOMAIN.zMin) / dz)));
+        cellMarkers[cj * W + ci].push(mp[k]);
+      }
+
+      for (let idx = 0; idx < W * H; idx++) {
+        const arr = cellMarkers[idx];
+        if (arr.length === 0) {
+          pGrid[idx] = state.phases[0]?.id ?? 0;
+        } else if (arr.length === 1) {
+          pGrid[idx] = arr[0];
+        } else {
+          // Majority vote
+          let mode = arr[0], maxC = 1;
+          for (let a = 0; a < arr.length; a++) {
+            let c = 1;
+            for (let b = a + 1; b < arr.length; b++) if (arr[b] === arr[a]) c++;
+            if (c > maxC) { maxC = c; mode = arr[a]; }
+          }
+          pGrid[idx] = mode;
+        }
+        const ph = phaseMap[pGrid[idx]] || state.phases[0];
+        rhoGrid[idx] = ph.rho;
+        etaGrid[idx] = ph.eta;
+      }
+
+      // Fill empty cells (from inflow at boundaries during extension/compression) using nearest neighbor
+      for (let j = 0; j < H; j++) {
+        for (let i = 0; i < W; i++) {
+          const idx = j * W + i;
+          if (cellMarkers[idx].length === 0) {
+            const ni = Math.max(0, Math.min(W - 1, i === 0 ? 1 : i === W - 1 ? W - 2 : i));
+            const nj = Math.max(0, Math.min(H - 1, j === 0 ? 1 : j === H - 1 ? H - 2 : j));
+            pGrid[idx] = pGrid[nj * W + ni];
+            const ph = phaseMap[pGrid[idx]] || state.phases[0];
+            rhoGrid[idx] = ph.rho;
+            etaGrid[idx] = ph.eta;
+          }
+        }
+      }
+      return pGrid;
+    }
+
+    function solveVelocities() {
+      // Solve 2D Stokes streamfunction: div(grad(psi)) = (g * d(rho)/dx) / eta_eff
+      psi.fill(0);
+      const src = new Float32Array(W * H);
+      const scaleBuoy = 1.1e22; // Calibrated to produce ~5-25 km/Myr for Δρ=250, η=1e19..1e21
+
+      for (let j = 1; j < H - 1; j++) {
+        for (let i = 1; i < W - 1; i++) {
+          const idx = j * W + i;
+          const dRhoDx = (rhoGrid[idx + 1] - rhoGrid[idx - 1]) / (2 * dx);
+          // Geometric mean viscosity of neighborhood
+          const etaEff = Math.pow(etaGrid[idx], 0.55) * Math.pow(1e20, 0.45);
+          src[idx] = (dRhoDx / etaEff) * scaleBuoy;
+        }
+      }
+
+      const dx2 = dx * dx, dz2 = dz * dz;
+      const denom = 2 * (1 / dx2 + 1 / dz2);
+      for (let iter = 0; iter < 28; iter++) {
+        for (let j = 1; j < H - 1; j++) {
+          for (let i = 1; i < W - 1; i++) {
+            const idx = j * W + i;
+            const rhs = (psi[idx - 1] + psi[idx + 1]) / dx2 + (psi[idx - W] + psi[idx + W]) / dz2 - src[idx];
+            psi[idx] = rhs / denom;
+          }
+        }
+      }
+
+      const vx = new Float32Array(W * H);
+      const vz = new Float32Array(W * H);
+
+      // Tectonic pure-shear strain rate (km/Myr): 1e-15 s^-1 * 3.15e13 s/Myr = 0.0315 Myr^-1
+      const strainPerMyr = state.exx * 3.15576e13;
+
+      for (let j = 0; j < H; j++) {
+        const z = DOMAIN.zMin + (j + 0.5) * dz;
+        for (let i = 0; i < W; i++) {
+          const x = DOMAIN.xMin + (i + 0.5) * dx;
+          const idx = j * W + i;
+          const j0 = Math.max(0, j - 1), j1 = Math.min(H - 1, j + 1);
+          const i0 = Math.max(0, i - 1), i1 = Math.min(W - 1, i + 1);
+
+          // Buoyancy circulation
+          let u = (psi[j1 * W + i] - psi[j0 * W + i]) / ((j1 - j0) * dz || dz);
+          let w = -(psi[j * W + i1] - psi[j * W + i0]) / ((i1 - i0) * dx || dx);
+
+          // Pure shear tectonic extension / compression + localized necking near weak seeds
+          if (strainPerMyr !== 0) {
+            const neckFactor = 1.0 + 0.85 * Math.exp(-(x * x) / (2 * 24 * 24));
+            u += strainPerMyr * x;
+            w += -strainPerMyr * z * neckFactor;
+          }
+
+          vx[idx] = u;
+          vz[idx] = w;
+        }
+      }
+      return { vx, vz };
+    }
+
+    const totalSteps = state.nstepMax;
+    for (let step = 0; step <= totalSteps; step++) {
+      const pGrid = splatMarkersToGrid();
+      const { vx, vz } = solveVelocities();
+      frames.push({ phaseGrid: pGrid, vxGrid: vx, vzGrid: vz });
+
+      if (step < totalSteps) {
+        // Advect markers (Euler step with boundary clamp)
+        const dt = state.dtMyr;
+        for (let k = 0; k < numM; k++) {
+          const ci = Math.max(0, Math.min(W - 1, Math.floor((mx[k] - DOMAIN.xMin) / dx)));
+          const cj = Math.max(0, Math.min(H - 1, Math.floor((mz[k] - DOMAIN.zMin) / dz)));
+          const idx = cj * W + ci;
+          mx[k] = Math.max(DOMAIN.xMin + 0.2, Math.min(DOMAIN.xMax - 0.2, mx[k] + vx[idx] * dt));
+          mz[k] = Math.max(DOMAIN.zMin + 0.2, Math.min(DOMAIN.zMax - 0.2, mz[k] + vz[idx] * dt));
+        }
+      }
+    }
+
+    state.frames = frames;
+    state.currentStep = Math.min(state.currentStep, totalSteps);
+    updateTimeReadout();
+
+    const ms = (performance.now() - t0).toFixed(1);
+    logMsg(`[run_lamem] Computed ${totalSteps + 1} timesteps (${numM} markers) in ${ms} ms.`);
+
+    if (flash) {
+      canvas.classList.add("compute-flash");
+      setTimeout(() => canvas.classList.remove("compute-flash"), 260);
+    }
+
+    if (state.appMode === "game") evaluateTargets();
+    if (!skipCodeOverwrite) syncCodeFromState();
+    renderCanvas();
+  }
+
+  function samplePhaseAtStep(x, z, step = state.currentStep) {
+    const f = state.frames[step] || state.frames[0];
+    if (!f) return 0;
+    const i = Math.max(0, Math.min(state.gridW - 1, Math.floor(((x - DOMAIN.xMin) / (DOMAIN.xMax - DOMAIN.xMin)) * state.gridW)));
+    const j = Math.max(0, Math.min(state.gridH - 1, Math.floor(((z - DOMAIN.zMin) / (DOMAIN.zMax - DOMAIN.zMin)) * state.gridH)));
+    return f.phaseGrid[j * state.gridW + i];
+  }
+
+  // =========================================================
+  // TWO-WAY LIVE JULIA (LaMEM.jl) CODE SYNC
+  // =========================================================
+  function generateJuliaCode() {
+    const phaseLines = state.phases.map(p =>
+      `p${p.id} = Phase(ID=${p.id}, Name="${p.name}", eta=${p.eta.toExponential(1).replace("+", "")}, rho=${p.rho})`
+    ).join("\n");
+    const phaseArgs = state.phases.map(p => `p${p.id}`).join(", ");
+
+    const geomLines = state.geoms.filter(g => g.visible).map(g => {
+      if (g.type === "box") {
+        const x1 = Math.min(g.x1, g.x2), x2 = Math.max(g.x1, g.x2);
+        const z1 = Math.min(g.z1, g.z2), z2 = Math.max(g.z1, g.z2);
+        return `add_box!(model; xlim=[${x1}, ${x2}], ylim=[-10, 10], zlim=[${z1}, ${z2}], phase=ConstantPhase(${g.phaseId}))`;
+      }
+      return `add_sphere!(model; cen=(${g.cx}, 0, ${g.cz}), radius=${g.r}, phase=ConstantPhase(${g.phaseId}))`;
+    }).join("\n");
+
+    const exxStr = state.exx === 0 ? "0.0" : state.exx.toExponential(1).replace("+", "");
+
+    return `using LaMEM, GeophysicalModelGenerator
+
+# 1. Model Grid, Time & Boundary Conditions
+model = Model(
+    Grid(nel=(64, 1, 32), x=[${DOMAIN.xMin}, ${DOMAIN.xMax}], y=[-10, 10], z=[${DOMAIN.zMin}, ${DOMAIN.zMax}]),
+    Time(nstep_max=${state.nstepMax}, dt=${state.dtMyr}),
+    BoundaryConditions(noslip=[0,0,0,0,0,0], exx_num_periods=1, exx_strain_rates=[${exxStr}])
+)
+
+# 2. Material Phases (Density [kg/m3] & Viscosity [Pa*s])
+${phaseLines}
+add_phase!(model, ${phaseArgs})
+
+# 3. Geometry Primitives (later calls overwrite earlier ones)
+${geomLines}
+
+# 4. Run LaMEM Simulation
+run_lamem(model, 1)`;
+  }
+
+  function syncCodeFromState() {
+    const editor = document.getElementById("codeEditor");
+    if (document.activeElement === editor && state.appMode === "sandbox") return;
+    editor.value = generateJuliaCode();
+    setCodeSyncStatus(true, "✓ Synced with View");
+  }
+
+  function setCodeSyncStatus(ok, msg) {
+    const pill = document.getElementById("codeSyncPill");
+    pill.textContent = msg;
+    pill.className = ok ? "sync-pill" : "sync-pill err";
+  }
+
+  function stripJuliaComments(src) {
+    return src.split("\n").map(line => {
+      let inStr = false;
+      for (let i = 0; i < line.length; i++) {
+        if (line[i] === '"') inStr = !inStr;
+        else if (line[i] === "#" && !inStr) return line.slice(0, i);
+      }
+      return line;
+    }).join("\n");
+  }
+
+  function applyJuliaCodeToState(rawCode, flash = false) {
+    try {
+      const code = stripJuliaComments(rawCode);
+
+      // 1. Parse Time(nstep_max=..., dt=...)
+      const timeMatch = code.match(/Time\s*\(([^)]*)\)/);
+      if (timeMatch) {
+        const nm = timeMatch[1].match(/nstep_max\s*=\s*(\d+)/);
+        const dm = timeMatch[1].match(/dt\s*=\s*(-?\d+(?:\.\d+)?)/);
+        if (nm) state.nstepMax = Math.max(1, Math.min(30, parseInt(nm[1], 10)));
+        if (dm) state.dtMyr = Math.max(0.05, Math.min(5, parseFloat(dm[1])));
+      }
+
+      // 2. Parse exx_strain_rates=[...]
+      const exxMatch = code.match(/exx_strain_rates\s*=\s*\[\s*([^\]]+)\s*\]/);
+      if (exxMatch) {
+        const val = parseFloat(exxMatch[1]);
+        if (Number.isFinite(val)) {
+          state.exx = val;
+          const sel = document.getElementById("selBC");
+          if (Math.abs(val) < 1e-18) sel.value = "0";
+          else if (val > 0) sel.value = "1.5e-15";
+          else sel.value = "-1.5e-15";
+        }
+      }
+
+      // 3. Parse Phase(ID=..., Name="...", eta=..., rho=...)
+      const existingColors = {};
+      state.phases.forEach(p => { existingColors[p.id] = p.color; });
+      const defaultCols = ["#2563eb", "#10b981", "#f59e0b", "#ef4444", "#a855f7", "#06b6d4"];
+
+      const parsedPhases = [];
+      const phaseRe = /Phase\s*\(([^)]*)\)/g;
+      let pm;
+      while ((pm = phaseRe.exec(code)) !== null) {
+        const b = pm[1];
+        const idM = b.match(/ID\s*=\s*(\d+)/);
+        const nmM = b.match(/Name\s*=\s*"([^"]+)"/);
+        const etaM = b.match(/eta\s*=\s*([0-9.eE+-]+)/);
+        const rhoM = b.match(/rho\s*=\s*([0-9.]+)/);
+        if (idM && nmM) {
+          const id = parseInt(idM[1], 10);
+          const color = existingColors[id] || defaultCols[id % defaultCols.length] || EXTRA_COLORS[id % EXTRA_COLORS.length];
+          parsedPhases.push({
+            id,
+            name: nmM[1],
+            eta: etaM ? Math.max(1e17, Math.min(1e24, parseFloat(etaM[1]))) : 1e20,
+            rho: rhoM ? Math.max(1000, Math.min(4500, parseFloat(rhoM[1]))) : 3200,
+            color
+          });
+        }
+      }
+      if (parsedPhases.length > 0) state.phases = parsedPhases;
+
+      // 4. Parse add_box! & add_sphere! in exact order
+      const parsedGeoms = [];
+      const geomRe = /(add_box!|add_sphere!)\s*\(([^)]*(?:\([^)]*\)[^)]*)*)\)/g;
+      let gm;
+      while ((gm = geomRe.exec(code)) !== null) {
+        const fn = gm[1], args = gm[2];
+        const phM = args.match(/ConstantPhase\s*\(\s*(\d+)\s*\)/);
+        const phaseId = phM ? parseInt(phM[1], 10) : 0;
+        if (fn === "add_box!") {
+          const xm = args.match(/xlim\s*=\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/);
+          const zm = args.match(/zlim\s*=\s*\[\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\]/);
+          if (xm && zm) {
+            parsedGeoms.push({
+              type: "box",
+              x1: Math.round(Number(xm[1])), x2: Math.round(Number(xm[2])),
+              z1: Math.round(Number(zm[1])), z2: Math.round(Number(zm[2])),
+              phaseId, visible: true
+            });
+          }
+        } else {
+          const cm = args.match(/cen\s*=\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*-?\d+(?:\.\d+)?\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/);
+          const rm = args.match(/radius\s*=\s*(-?\d+(?:\.\d+)?)/);
+          if (cm && rm) {
+            parsedGeoms.push({
+              type: "sphere",
+              cx: Math.round(Number(cm[1])), cz: Math.round(Number(cm[2])),
+              r: Math.max(3, Math.round(Number(rm[1]))),
+              phaseId, visible: true
+            });
+          }
+        }
+      }
+      if (parsedGeoms.length > 0) state.geoms = parsedGeoms;
+
+      document.getElementById("rngTime").max = state.nstepMax;
+      renderPhaseSwatches();
+      renderGeomList();
+      renderPhaseInspector();
+      runLaMEMSimulation(flash, true);
+      setCodeSyncStatus(true, "✓ Julia Code Applied to View");
+    } catch (err) {
+      setCodeSyncStatus(false, "Syntax check: " + err.message);
+    }
+  }
+
+  // =========================================================
+  // RENDERING (2D, 3D BLOCK, PUBLICATION PLOT PNG)
+  // =========================================================
+  const canvas = document.getElementById("geoCanvas");
+  const ctx = canvas.getContext("2d");
+  const PAD = { left: 56, right: 20, top: 18, bottom: 34 };
+
+  function worldToCanvas(x, z, cW = canvas.width, cH = canvas.height, pad = PAD) {
+    const plotW = cW - pad.left - pad.right;
+    const plotH = cH - pad.top - pad.bottom;
+    return {
+      cx: pad.left + ((x - DOMAIN.xMin) / (DOMAIN.xMax - DOMAIN.xMin)) * plotW,
+      cy: pad.top + (1 - (z - DOMAIN.zMin) / (DOMAIN.zMax - DOMAIN.zMin)) * plotH
+    };
+  }
+
+  function canvasToWorld(cx, cy) {
+    const plotW = canvas.width - PAD.left - PAD.right;
+    const plotH = canvas.height - PAD.top - PAD.bottom;
+    const x = DOMAIN.xMin + ((cx - PAD.left) / plotW) * (DOMAIN.xMax - DOMAIN.xMin);
+    const z = DOMAIN.zMin + (1 - (cy - PAD.top) / plotH) * (DOMAIN.zMax - DOMAIN.zMin);
+    return {
+      x: Math.round(Math.max(DOMAIN.xMin, Math.min(DOMAIN.xMax, x))),
+      z: Math.round(Math.max(DOMAIN.zMin, Math.min(DOMAIN.zMax, z)))
+    };
+  }
+
+  function fieldColor(phaseId) {
+    const ph = getPhaseById(phaseId);
+    if (state.fieldMode === "phase") return ph.color;
+    if (state.fieldMode === "rho") {
+      // 2700 (blue/cyan) -> 3400 (red/orange)
+      const t = Math.max(0, Math.min(1, (ph.rho - 2700) / 700));
+      const r = Math.round(40 + 205 * t), g = Math.round(180 - 110 * t), b = Math.round(240 - 200 * t);
+      return `rgb(${r},${g},${b})`;
+    }
+    // log10(eta): 18 (yellow) -> 22 (purple)
+    const lg = Math.log10(ph.eta);
+    const t = Math.max(0, Math.min(1, (lg - 18) / 4));
+    const r = Math.round(245 - 160 * t), g = Math.round(200 - 150 * t), b = Math.round(40 + 180 * t);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function renderCanvas() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const frame = state.frames[state.currentStep] || state.frames[0];
+    if (!frame) return;
+
+    if (state.viewMode === "3d") { render3DBlock(frame); return; }
+
+    const plotW = canvas.width - PAD.left - PAD.right;
+    const plotH = canvas.height - PAD.top - PAD.bottom;
+    const W = state.gridW, H = state.gridH, cellW = plotW / W, cellH = plotH / H;
+
+    for (let j = 0; j < H; j++) {
+      const py = PAD.top + plotH - (j + 1) * cellH;
+      for (let i = 0; i < W; i++) {
+        ctx.fillStyle = fieldColor(frame.phaseGrid[j * W + i]);
+        ctx.fillRect(PAD.left + i * cellW, py, cellW + 0.8, cellH + 0.8);
+      }
+    }
+
+    // Velocity vectors
+    if (state.showVectors) {
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 1.4;
+      for (let j = 2; j < H; j += 4) {
+        for (let i = 3; i < W; i += 6) {
+          const idx = j * W + i;
+          const u = frame.vxGrid[idx], w = frame.vzGrid[idx];
+          const spd = Math.hypot(u, w);
+          if (spd < 0.3) continue;
+          const len = Math.min(26, spd * 1.15);
+          const ang = Math.atan2(-w, u);
+          const x0 = PAD.left + (i + 0.5) * cellW;
+          const y0 = PAD.top + plotH - (j + 0.5) * cellH;
+          const x1 = x0 + Math.cos(ang) * len;
+          const y1 = y0 + Math.sin(ang) * len;
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x1 - 5 * Math.cos(ang - 0.5), y1 - 5 * Math.sin(ang - 0.5));
+          ctx.lineTo(x1 - 5 * Math.cos(ang + 0.5), y1 - 5 * Math.sin(ang + 0.5));
+          ctx.closePath(); ctx.fill();
+        }
+      }
+    }
+
+    // Axes & Grid
+    ctx.strokeStyle = "rgba(255,255,255,0.14)";
+    ctx.lineWidth = 1;
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "12px monospace";
+    ctx.textAlign = "center";
+    for (let x = -100; x <= 100; x += 50) {
+      const { cx } = worldToCanvas(x, 0);
+      ctx.beginPath(); ctx.moveTo(cx, PAD.top); ctx.lineTo(cx, PAD.top + plotH); ctx.stroke();
+      ctx.fillText(`${x}km`, cx, PAD.top + plotH + 18);
+    }
+    ctx.textAlign = "right";
+    for (let z = -100; z <= 0; z += 25) {
+      const { cy } = worldToCanvas(0, z);
+      ctx.beginPath(); ctx.moveTo(PAD.left, cy); ctx.lineTo(PAD.left + plotW, cy); ctx.stroke();
+      ctx.fillText(`${z}`, PAD.left - 8, cy + 4);
+    }
+    ctx.strokeStyle = "#475569";
+    ctx.strokeRect(PAD.left, PAD.top, plotW, plotH);
+
+    // Draw interactive handles at t = 0
+    if (state.currentStep === 0) {
+      state.geoms.forEach((g, idx) => {
+        if (!g.visible) return;
+        const isSel = state.selectedGeomIdx === idx;
+        if (g.type === "sphere") {
+          const { cx, cy } = worldToCanvas(g.cx, g.cz);
+          const rx = (g.r / (DOMAIN.xMax - DOMAIN.xMin)) * plotW;
+          ctx.save();
+          ctx.beginPath(); ctx.arc(cx, cy, rx, 0, Math.PI * 2);
+          ctx.strokeStyle = isSel ? "#ffffff" : "rgba(255,255,255,0.65)";
+          ctx.lineWidth = isSel ? 3 : 1.5;
+          ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+          ctx.beginPath(); ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+          ctx.fillStyle = "#ffffff"; ctx.fill();
+          ctx.restore();
+        } else if (g.type === "box" && !(g.x1 <= -100 && g.x2 >= 100 && g.z1 <= -100 && g.z2 >= 0)) {
+          const midX = (g.x1 + g.x2) / 2, midZ = (g.z1 + g.z2) / 2;
+          const { cx, cy } = worldToCanvas(midX, midZ);
+          ctx.save();
+          ctx.fillStyle = isSel ? "#38bdf8" : "#ffffff";
+          ctx.fillRect(cx - 6, cy - 6, 12, 12);
+          ctx.strokeStyle = "#090d16"; ctx.lineWidth = 2; ctx.strokeRect(cx - 6, cy - 6, 12, 12);
+          ctx.restore();
+        }
+      });
+    }
+
+    // Game target circles
+    if (state.appMode === "game") {
+      for (const t of state.targets) {
+        const { cx, cy } = worldToCanvas(t.x, t.z);
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+        ctx.fillStyle = t.passed ? "rgba(34,197,94,0.28)" : "rgba(250,204,21,0.18)";
+        ctx.fill();
+        ctx.lineWidth = 3; ctx.strokeStyle = t.passed ? "#22c55e" : "#fde047";
+        if (!t.passed) ctx.setLineDash([5, 4]);
+        ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle = t.passed ? "#bbf7d0" : "#fef08a";
+        ctx.font = "bold 11.5px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(t.passed ? "✓" : "◎", cx, cy + 4);
+        ctx.fillText(t.label, cx, cy - 20);
+        ctx.restore();
+      }
+    }
+  }
+
+  function render3DBlock(frame) {
+    const W = state.gridW, H = state.gridH, pGrid = frame.phaseGrid;
+    const frontX = 110, frontY = 230, blockW = 560, blockH = 290;
+    const depthX = 190, depthY = -135, cw = blockW / W, ch = blockH / H;
+
+    for (let j = 0; j < H; j++) {
+      const py = frontY + blockH - (j + 1) * ch;
+      for (let i = 0; i < W; i++) {
+        ctx.fillStyle = fieldColor(pGrid[j * W + i]);
+        ctx.fillRect(frontX + i * cw, py, cw + 0.8, ch + 0.8);
+      }
+    }
+    const slices = 28;
+    for (let s = 0; s < slices; s++) {
+      const t = s / slices, dx = depthX * t, dy = depthY * t;
+      const segW = depthX / slices + 1.5, segH = Math.abs(depthY / slices) + 1.5;
+      for (let i = 0; i < W; i++) {
+        ctx.fillStyle = shadeColor(fieldColor(pGrid[(H - 1) * W + i]), 14);
+        ctx.fillRect(frontX + i * cw + dx, frontY + dy - segH, cw + segW * 0.4, segH + 1);
+      }
+    }
+    for (let s = 0; s < slices; s++) {
+      const t = s / slices, dx = depthX * t, dy = depthY * t;
+      for (let j = 0; j < H; j++) {
+        const py = frontY + blockH - (j + 1) * ch + dy;
+        ctx.fillStyle = shadeColor(fieldColor(pGrid[j * W + (W - 1)]), -22);
+        ctx.fillRect(frontX + blockW + dx, py, depthX / slices + 1.5, ch + 1.5);
+      }
+    }
+    ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1.5;
+    ctx.strokeRect(frontX, frontY, blockW, blockH);
+    ctx.beginPath();
+    ctx.moveTo(frontX, frontY); ctx.lineTo(frontX + depthX, frontY + depthY);
+    ctx.lineTo(frontX + blockW + depthX, frontY + depthY); ctx.lineTo(frontX + blockW, frontY);
+    ctx.moveTo(frontX + blockW + depthX, frontY + depthY);
+    ctx.lineTo(frontX + blockW + depthX, frontY + blockH + depthY);
+    ctx.lineTo(frontX + blockW, frontY + blockH);
+    ctx.stroke();
+
+    ctx.fillStyle = "#cbd5e1"; ctx.font = "13px monospace"; ctx.textAlign = "left";
+    ctx.fillText(`LaMEM 3D Preview — Step ${state.currentStep}/${state.nstepMax} (${(state.currentStep * state.dtMyr).toFixed(1)} Myr)`, 24, 32);
+  }
+
+  function shadeColor(col, percent) {
+    if (!col.startsWith("#")) return col;
+    const num = parseInt(col.replace("#", ""), 16);
+    const amt = Math.round(2.55 * percent);
+    const R = Math.max(0, Math.min(255, (num >> 16) + amt));
+    const G = Math.max(0, Math.min(255, ((num >> 8) & 0x00ff) + amt));
+    const B = Math.max(0, Math.min(255, (num & 0x0000ff) + amt));
+    return `rgb(${R},${G},${B})`;
+  }
+
+  // =========================================================
+  // PUBLICATION PNG EXPORT (Plots.jl / Matplotlib Style)
+  // =========================================================
+  function generatePublicationPlot() {
+    const off = document.createElement("canvas");
+    off.width = 1400; off.height = 840;
+    const mctx = off.getContext("2d");
+
+    mctx.fillStyle = "#ffffff";
+    mctx.fillRect(0, 0, off.width, off.height);
+
+    const pad = { left: 120, right: 290, top: 88, bottom: 100 };
+    const plotW = off.width - pad.left - pad.right;
+    const plotH = off.height - pad.top - pad.bottom;
+
+    const frame = state.frames[state.currentStep] || state.frames[0];
+    const tMyr = (state.currentStep * state.dtMyr).toFixed(1);
+
+    mctx.fillStyle = "#111827";
+    mctx.font = "bold 24px system-ui, sans-serif";
+    mctx.textAlign = "center";
+    mctx.fillText(`LaMEM.jl Cross-Section — t = ${tMyr} Myr (Step ${state.currentStep}/${state.nstepMax})`, pad.left + plotW / 2, 48);
+
+    const W = state.gridW, H = state.gridH, cw = plotW / W, ch = plotH / H;
+    for (let j = 0; j < H; j++) {
+      const py = pad.top + plotH - (j + 1) * ch;
+      for (let i = 0; i < W; i++) {
+        mctx.fillStyle = fieldColor(frame.phaseGrid[j * W + i]);
+        mctx.fillRect(pad.left + i * cw, py, cw + 0.9, ch + 0.9);
+      }
+    }
+
+    if (state.showVectors) {
+      mctx.strokeStyle = "rgba(255,255,255,0.85)";
+      mctx.fillStyle = "#ffffff";
+      mctx.lineWidth = 1.8;
+      for (let j = 2; j < H; j += 4) {
+        for (let i = 3; i < W; i += 6) {
+          const idx = j * W + i;
+          const u = frame.vxGrid[idx], w = frame.vzGrid[idx];
+          const spd = Math.hypot(u, w);
+          if (spd < 0.3) continue;
+          const len = Math.min(34, spd * 1.5);
+          const ang = Math.atan2(-w, u);
+          const x0 = pad.left + (i + 0.5) * cw, y0 = pad.top + plotH - (j + 0.5) * ch;
+          const x1 = x0 + Math.cos(ang) * len, y1 = y0 + Math.sin(ang) * len;
+          mctx.beginPath(); mctx.moveTo(x0, y0); mctx.lineTo(x1, y1); mctx.stroke();
+          mctx.beginPath();
+          mctx.moveTo(x1, y1);
+          mctx.lineTo(x1 - 6 * Math.cos(ang - 0.5), y1 - 6 * Math.sin(ang - 0.5));
+          mctx.lineTo(x1 - 6 * Math.cos(ang + 0.5), y1 - 6 * Math.sin(ang + 0.5));
+          mctx.closePath(); mctx.fill();
+        }
+      }
+    }
+
+    mctx.strokeStyle = "#000000"; mctx.lineWidth = 2;
+    mctx.strokeRect(pad.left, pad.top, plotW, plotH);
+
+    mctx.fillStyle = "#111827"; mctx.font = "16px system-ui, sans-serif"; mctx.textAlign = "center";
+    for (let x = -100; x <= 100; x += 50) {
+      const { cx } = worldToCanvas(x, 0, off.width, off.height, pad);
+      mctx.beginPath(); mctx.moveTo(cx, pad.top + plotH); mctx.lineTo(cx, pad.top + plotH + 8); mctx.stroke();
+      mctx.fillText(String(x), cx, pad.top + plotH + 28);
+    }
+    mctx.textAlign = "right";
+    for (let z = -100; z <= 0; z += 25) {
+      const { cy } = worldToCanvas(0, z, off.width, off.height, pad);
+      mctx.beginPath(); mctx.moveTo(pad.left - 8, cy); mctx.lineTo(pad.left, cy); mctx.stroke();
+      mctx.fillText(String(z), pad.left - 14, cy + 5);
+    }
+
+    mctx.font = "bold 19px system-ui, sans-serif"; mctx.textAlign = "center";
+    mctx.fillText("X [km]", pad.left + plotW / 2, pad.top + plotH + 64);
+    mctx.save(); mctx.translate(38, pad.top + plotH / 2); mctx.rotate(-Math.PI / 2);
+    mctx.fillText("Z [km]", 0, 0); mctx.restore();
+
+    // Legend
+    const legX = pad.left + plotW + 24, legY = pad.top, legW = 246;
+    const legH = 54 + state.phases.length * 44;
+    mctx.fillStyle = "#ffffff"; mctx.strokeStyle = "#cbd5e1"; mctx.lineWidth = 1.5;
+    mctx.fillRect(legX, legY, legW, legH); mctx.strokeRect(legX, legY, legW, legH);
+    mctx.fillStyle = "#111827"; mctx.font = "bold 16px system-ui, sans-serif"; mctx.textAlign = "left";
+    mctx.fillText("Phases (ID | ρ | η)", legX + 14, legY + 30);
+
+    state.phases.forEach((p, idx) => {
+      const y = legY + 52 + idx * 44;
+      mctx.fillStyle = p.color; mctx.fillRect(legX + 14, y, 20, 20);
+      mctx.strokeStyle = "#334155"; mctx.lineWidth = 1; mctx.strokeRect(legX + 14, y, 20, 20);
+      mctx.fillStyle = "#111827"; mctx.font = "bold 14px system-ui, sans-serif";
+      mctx.fillText(`${p.id}: ${p.name}`, legX + 44, y + 12);
+      mctx.fillStyle = "#475569"; mctx.font = "12px monospace";
+      mctx.fillText(`ρ=${p.rho}  η=${p.eta.toExponential(0)}`, legX + 44, y + 28);
+    });
+
+    mctx.fillStyle = "#64748b"; mctx.font = "13px monospace";
+    mctx.fillText("Generated by LaMEM.jl Studio (GeophysicalModelGenerator)", pad.left, off.height - 16);
+    return off.toDataURL("image/png");
+  }
+
+  function triggerPngDownload(url) {
+    const a = document.createElement("a");
+    a.href = url; a.download = "lamem_cross_section.png";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  }
+
+  // =========================================================
+  // TARGET CHECKING & UI RENDERERS
+  // =========================================================
+  function evaluateTargets() {
+    const toast = document.getElementById("statusToast");
+    if (state.appMode !== "game" || state.targets.length === 0) return;
+
+    const lvl = LEVELS[state.levelIdx];
+    const checkStep = lvl.requireFinalStep ? state.currentStep : 0;
+    let passedCount = 0;
+
+    for (const t of state.targets) {
+      t.passed = samplePhaseAtStep(t.x, t.z, checkStep) === t.phaseId;
+      if (t.passed) passedCount++;
+    }
+    if (lvl.requireFinalStep && state.currentStep < state.nstepMax) {
+      passedCount = Math.min(passedCount, state.targets.length - 1);
+    }
+
+    const pct = Math.round((passedCount / state.targets.length) * 100);
+    document.getElementById("progressFill").style.width = `${pct}%`;
+    document.getElementById("progressText").textContent = `${pct}%`;
+
+    const nextBtn = document.getElementById("btnNextLevel");
+    if (pct === 100) {
+      state.completed.add(lvl.id);
+      toast.className = "toast win";
+      toast.textContent = "Mission Complete! Geodynamics targets matched.";
+      nextBtn.style.display = state.levelIdx < LEVELS.length - 1 ? "inline-flex" : "none";
+    } else {
+      nextBtn.style.display = "none";
+      if (state.showHint) { toast.className = "toast warn"; toast.textContent = "Hint: " + lvl.hint; }
+      else if (lvl.requireFinalStep && state.currentStep < state.nstepMax) {
+        toast.className = "toast warn";
+        toast.textContent = `Press ▶ Play or drag Time to Step ${state.nstepMax} to evaluate!`;
+      } else {
+        toast.className = "toast";
+      }
+    }
+    renderHeaderPills();
+  }
+
+  function updateTimeReadout() {
+    document.getElementById("rngTime").max = state.nstepMax;
+    document.getElementById("rngTime").value = state.currentStep;
+    const myr = (state.currentStep * state.dtMyr).toFixed(1);
+    document.getElementById("lblTime").textContent = `Step ${state.currentStep}/${state.nstepMax} (${myr} Myr)`;
+  }
+
+  function renderHeaderPills() {
+    const container = document.getElementById("levelPills");
+    container.innerHTML = "";
+    LEVELS.forEach((lvl, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "level-pill" +
+        (idx === state.levelIdx ? " active" : "") +
+        (state.completed.has(lvl.id) ? " done" : "");
+      btn.textContent = lvl.short;
+      btn.addEventListener("click", () => loadLevel(idx));
+      container.appendChild(btn);
+    });
+    document.getElementById("xpBadge").textContent = `XP: ${state.completed.size * 100} / 400`;
+  }
+
+  function renderPhaseSwatches() {
+    const box = document.getElementById("phaseSwatchList");
+    box.innerHTML = "";
+    if (!state.phases.some(p => p.id === state.activePhaseId) && state.phases.length > 0) {
+      state.activePhaseId = state.phases[0].id;
+    }
+    state.phases.forEach(p => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "unit-chip" + (state.activePhaseId === p.id ? " active" : "");
+      btn.innerHTML = `<span class="swatch" style="background:${p.color}"></span><span>${p.id}: ${p.name}</span>`;
+      btn.addEventListener("click", () => {
+        state.activePhaseId = p.id;
+        renderPhaseSwatches();
+        logMsg(`Active Phase: ${p.id} (${p.name})`);
+      });
+      box.appendChild(btn);
+    });
+  }
+
+  function renderGeomList() {
+    const list = document.getElementById("geomList");
+    list.innerHTML = "";
+    state.geoms.forEach((g, idx) => {
+      const ph = getPhaseById(g.phaseId);
+      const item = document.createElement("div");
+      item.className = "layer-item" + (state.selectedGeomIdx === idx ? " selected" : "");
+      const desc = g.type === "box"
+        ? `xlim=[${g.x1},${g.x2}], zlim=[${g.z1},${g.z2}]`
+        : `cen=(${g.cx},0,${g.cz}), r=${g.r}`;
+
+      item.innerHTML = `
+        <div class="layer-title">
+          <span class="swatch" style="background:${ph.color}"></span>
+          <span>${idx + 1}. ${g.type === "box" ? "add_box!" : "add_sphere!"} (${ph.name})</span>
+        </div>
+        <div class="layer-sub">${desc}</div>
+        <div class="layer-btns"></div>
+      `;
+      const btns = item.querySelector(".layer-btns");
+
+      const btnUp = document.createElement("button");
+      btnUp.type = "button"; btnUp.className = "btn"; btnUp.textContent = "↑";
+      btnUp.disabled = idx === 0;
+      btnUp.addEventListener("click", () => {
+        pushHistory();
+        [state.geoms[idx - 1], state.geoms[idx]] = [state.geoms[idx], state.geoms[idx - 1]];
+        renderGeomList(); runLaMEMSimulation(true);
+      });
+
+      const btnDown = document.createElement("button");
+      btnDown.type = "button"; btnDown.className = "btn"; btnDown.textContent = "↓";
+      btnDown.disabled = idx === state.geoms.length - 1;
+      btnDown.addEventListener("click", () => {
+        pushHistory();
+        [state.geoms[idx + 1], state.geoms[idx]] = [state.geoms[idx], state.geoms[idx + 1]];
+        renderGeomList(); runLaMEMSimulation(true);
+      });
+
+      const btnVis = document.createElement("button");
+      btnVis.type = "button"; btnVis.className = "btn";
+      btnVis.textContent = g.visible ? "👁 On" : "Hidden";
+      btnVis.addEventListener("click", () => {
+        pushHistory(); g.visible = !g.visible;
+        renderGeomList(); runLaMEMSimulation(false);
+      });
+
+      const btnDel = document.createElement("button");
+      btnDel.type = "button"; btnDel.className = "btn btn-danger"; btnDel.textContent = "✕";
+      btnDel.disabled = state.geoms.length <= 1;
+      btnDel.addEventListener("click", () => {
+        pushHistory(); state.geoms.splice(idx, 1); state.selectedGeomIdx = null;
+        renderGeomList(); runLaMEMSimulation(false);
+      });
+
+      btns.append(btnUp, btnDown, btnVis, btnDel);
+      list.appendChild(item);
+    });
+  }
+
+  function renderPhaseInspector() {
+    const box = document.getElementById("phaseInspector");
+    box.innerHTML = "";
+    state.phases.forEach(p => {
+      const row = document.createElement("div");
+      row.className = "phase-row";
+      const logEta = Math.round(Math.log10(p.eta) * 2) / 2;
+
+      row.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between;">
+          <strong style="display:flex; align-items:center; gap:6px; font-family:var(--mono);">
+            <span class="swatch" style="background:${p.color}"></span> ${p.id}: ${p.name}
+          </strong>
+        </div>
+        <div class="phase-slider-row">
+          <span style="min-width:56px;">ρ: <b class="rho-val">${p.rho}</b></span>
+          <input type="range" class="rng-rho" min="2500" max="3600" step="25" value="${p.rho}" />
+        </div>
+        <div class="phase-slider-row">
+          <span style="min-width:56px;">η: <b class="eta-val">1e${logEta}</b></span>
+          <input type="range" class="rng-eta" min="18" max="23" step="0.5" value="${logEta}" />
+        </div>
+      `;
+
+      const rhoVal = row.querySelector(".rho-val");
+      const etaVal = row.querySelector(".eta-val");
+      row.querySelector(".rng-rho").addEventListener("input", (e) => {
+        p.rho = parseInt(e.target.value, 10);
+        rhoVal.textContent = p.rho;
+        runLaMEMSimulation(false);
+      });
+      row.querySelector(".rng-eta").addEventListener("input", (e) => {
+        const lv = parseFloat(e.target.value);
+        p.eta = Math.pow(10, lv);
+        etaVal.textContent = `1e${lv}`;
+        runLaMEMSimulation(false);
+      });
+
+      box.appendChild(row);
+    });
+  }
+
+  // =========================================================
+  // MODE SWITCHING & PLAYBACK
+  // =========================================================
+  function stopPlayback() {
+    state.isPlaying = false;
+    clearInterval(state.playTimer);
+    document.getElementById("btnPlayPause").textContent = "▶ Play";
+  }
+
+  function enterMode(mode) {
+    stopPlayback();
+    state.appMode = mode;
+    document.getElementById("homeScreen").style.display = "none";
+    document.getElementById("appShell").classList.add("active");
+
+    const isGame = mode === "game";
+    document.getElementById("modeTitleBadge").textContent = isGame ? "LaMEM.jl Quest (Game)" : "LaMEM.jl Studio (Sandbox)";
+    document.getElementById("btnSwitchMode").textContent = isGame ? "⇄ Switch to Sandbox" : "⇄ Switch to Game";
+    document.getElementById("gameBar").classList.toggle("visible", isGame);
+    document.getElementById("missionPanel").style.display = isGame ? "block" : "none";
+    document.getElementById("selPreset").style.display = isGame ? "none" : "inline-block";
+    document.getElementById("addPhaseBox").style.display = isGame ? "none" : "flex";
+    document.getElementById("rightDockTitle").textContent = isGame ? "Mission & Geodynamics" : "Geometry Stack & Phases";
+
+    const editor = document.getElementById("codeEditor");
+    editor.readOnly = isGame;
+    document.getElementById("btnRunCode").style.display = isGame ? "none" : "inline-flex";
+    document.getElementById("lblAutoCodeSync").style.display = isGame ? "none" : "flex";
+
+    if (isGame) loadLevel(state.levelIdx);
+    else loadSandboxPreset("diapir");
+  }
+
+  function applyData(d) {
+    stopPlayback();
+    state.nstepMax = d.nstepMax;
+    state.dtMyr = d.dtMyr;
+    state.exx = d.exx;
+    state.currentStep = d.step || 0;
+    state.phases = JSON.parse(JSON.stringify(d.phases));
+    state.geoms = JSON.parse(JSON.stringify(d.geoms));
+    state.targets = d.targets ? JSON.parse(JSON.stringify(d.targets)) : [];
+    state.selectedGeomIdx = null;
+    state.history = [];
+    state.redoStack = [];
+    updateHistoryButtons();
+
+    const selBC = document.getElementById("selBC");
+    if (Math.abs(state.exx) < 1e-18) selBC.value = "0";
+    else selBC.value = state.exx > 0 ? "1.5e-15" : "-1.5e-15";
+
+    state.activePhaseId = state.phases[state.phases.length - 1]?.id ?? 0;
+    renderPhaseSwatches();
+    renderGeomList();
+    renderPhaseInspector();
+    runLaMEMSimulation(true);
+  }
+
+  function loadLevel(idx) {
+    state.levelIdx = idx;
+    state.showHint = false;
+    const lvl = LEVELS[idx];
+    document.getElementById("missionTitle").textContent = lvl.title;
+    document.getElementById("missionDesc").textContent = lvl.desc;
+    document.getElementById("missionConcept").textContent = lvl.concept;
+    renderHeaderPills();
+    applyData(lvl.init());
+  }
+
+  function loadSandboxPreset(name) {
+    applyData(getPresetData(name));
+  }
+
+  // =========================================================
+  // POINTER INTERACTION ON CANVAS
+  // =========================================================
+  function getCanvasCoords(evt) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      cx: ((evt.clientX - rect.left) / rect.width) * canvas.width,
+      cy: ((evt.clientY - rect.top) / rect.height) * canvas.height,
+      scale: rect.width ? (canvas.width / rect.width) : 1
+    };
+  }
+
+  function findGeomAt(x, z, scale) {
+    // Search top-to-bottom (last primitive first)
+    const hitTol = Math.max(8, 10 * scale);
+    for (let i = state.geoms.length - 1; i >= 0; i--) {
+      const g = state.geoms[i];
+      if (!g.visible) continue;
+      if (g.type === "sphere") {
+        if (Math.hypot(x - g.cx, z - g.cz) <= Math.max(g.r, hitTol)) return i;
+      } else if (g.type === "box") {
+        // Skip full-domain background box unless it's the only box
+        if (g.x1 <= -98 && g.x2 >= 98 && g.z1 <= -98 && g.z2 >= -2) continue;
+        const minX = Math.min(g.x1, g.x2), maxX = Math.max(g.x1, g.x2);
+        const minZ = Math.min(g.z1, g.z2), maxZ = Math.max(g.z1, g.z2);
+        if (x >= minX - 4 && x <= maxX + 4 && z >= minZ - 4 && z <= maxZ + 4) return i;
+      }
+    }
+    return null;
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (state.viewMode !== "2d") {
+      logMsg("Switch to '2D Section' to edit geometry.");
+      return;
+    }
+    if (state.currentStep !== 0 && state.tool !== "move") {
+      state.currentStep = 0;
+      updateTimeReadout();
+    }
+
+    const { cx, cy, scale } = getCanvasCoords(e);
+    const w = canvasToWorld(cx, cy);
+    const hitIdx = findGeomAt(w.x, w.z, scale);
+
+    if (state.tool === "delete") {
+      if (hitIdx !== null && state.geoms.length > 1) {
+        pushHistory();
+        state.geoms.splice(hitIdx, 1);
+        state.selectedGeomIdx = null;
+        renderGeomList();
+        runLaMEMSimulation(false);
+      } else {
+        logMsg("Tap directly on a sphere or box (not background matrix) to delete.");
+      }
+      return;
+    }
+
+    if (state.tool === "move") {
+      if (hitIdx !== null) {
+        stopPlayback();
+        state.currentStep = 0;
+        updateTimeReadout();
+        pushHistory();
+        state.dragging = hitIdx;
+        state.selectedGeomIdx = hitIdx;
+        const g = state.geoms[hitIdx];
+        state.dragOffset = g.type === "sphere"
+          ? { dx: w.x - g.cx, dz: w.z - g.cz }
+          : { dx: w.x - (g.x1 + g.x2) / 2, dz: w.z - (g.z1 + g.z2) / 2 };
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        renderGeomList();
+        renderCanvas();
+      } else {
+        state.selectedGeomIdx = null;
+        renderGeomList();
+        renderCanvas();
+      }
+      return;
+    }
+
+    // Add tools: box, sphere, layer
+    stopPlayback();
+    state.currentStep = 0;
+    updateTimeReadout();
+    pushHistory();
+
+    if (state.tool === "sphere") {
+      state.geoms.push({ type: "sphere", cx: w.x, cz: w.z, r: 15, phaseId: state.activePhaseId, visible: true });
+    } else if (state.tool === "box") {
+      state.geoms.push({
+        type: "box",
+        x1: Math.max(-100, w.x - 25), x2: Math.min(100, w.x + 25),
+        z1: Math.max(-100, w.z - 12), z2: Math.min(0, w.z + 12),
+        phaseId: state.activePhaseId, visible: true
+      });
+    } else if (state.tool === "layer") {
+      state.geoms.push({
+        type: "box",
+        x1: -100, x2: 100,
+        z1: Math.max(-100, w.z - 10), z2: Math.min(0, w.z + 10),
+        phaseId: state.activePhaseId, visible: true
+      });
+    }
+    state.selectedGeomIdx = state.geoms.length - 1;
+    renderGeomList();
+    runLaMEMSimulation(true);
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    const { cx, cy } = getCanvasCoords(e);
+    const w = canvasToWorld(cx, cy);
+    document.getElementById("coordReadout").textContent = `X: ${w.x} km | Z: ${w.z} km`;
+
+    if (state.dragging !== null) {
+      const g = state.geoms[state.dragging];
+      if (!g) return;
+      if (g.type === "sphere") {
+        g.cx = Math.max(-95, Math.min(95, Math.round(w.x - state.dragOffset.dx)));
+        g.cz = Math.max(-95, Math.min(-5, Math.round(w.z - state.dragOffset.dz)));
+      } else {
+        const halfW = (g.x2 - g.x1) / 2, halfH = (g.z2 - g.z1) / 2;
+        const ncx = Math.round(w.x - state.dragOffset.dx);
+        const ncz = Math.round(w.z - state.dragOffset.dz);
+        g.x1 = Math.max(-100, Math.round(ncx - halfW));
+        g.x2 = Math.min(100, Math.round(ncx + halfW));
+        g.z1 = Math.max(-100, Math.round(ncz - halfH));
+        g.z2 = Math.min(0, Math.round(ncz + halfH));
+      }
+      renderGeomList();
+      runLaMEMSimulation(false);
+    }
+  });
+
+  canvas.addEventListener("pointerup", () => { state.dragging = null; });
+  canvas.addEventListener("pointercancel", () => { state.dragging = null; });
+
+  // =========================================================
+  // EVENT WIRING
+  // =========================================================
+  document.getElementById("btnChooseGame").addEventListener("click", () => enterMode("game"));
+  document.getElementById("btnChooseSandbox").addEventListener("click", () => enterMode("sandbox"));
+
+  document.getElementById("btnHome").addEventListener("click", () => {
+    stopPlayback();
+    document.getElementById("appShell").classList.remove("active");
+    document.getElementById("homeScreen").style.display = "flex";
+    state.appMode = "home";
+  });
+
+  document.getElementById("btnSwitchMode").addEventListener("click", () => {
+    enterMode(state.appMode === "game" ? "sandbox" : "game");
+  });
+
+  document.getElementById("selPreset").addEventListener("change", (e) => {
+    if (!e.target.value) return;
+    loadSandboxPreset(e.target.value);
+    e.target.value = "";
+  });
+
+  document.querySelectorAll("[data-tool]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-tool]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.tool = btn.dataset.tool;
+      logMsg(`Tool: ${btn.textContent.trim()}`);
+    });
+  });
+
+  document.getElementById("selBC").addEventListener("change", (e) => {
+    pushHistory();
+    state.exx = parseFloat(e.target.value);
+    runLaMEMSimulation(true);
+  });
+
+  document.getElementById("selField").addEventListener("change", (e) => {
+    state.fieldMode = e.target.value;
+    renderCanvas();
+  });
+
+  document.getElementById("btnView2D").addEventListener("click", () => {
+    state.viewMode = "2d";
+    document.getElementById("btnView2D").classList.add("active");
+    document.getElementById("btnView3D").classList.remove("active");
+    renderCanvas();
+  });
+
+  document.getElementById("btnView3D").addEventListener("click", () => {
+    state.viewMode = "3d";
+    document.getElementById("btnView3D").classList.add("active");
+    document.getElementById("btnView2D").classList.remove("active");
+    renderCanvas();
+  });
+
+  document.getElementById("chkVec").addEventListener("change", (e) => {
+    state.showVectors = e.target.checked;
+    renderCanvas();
+  });
+
+  document.getElementById("btnRunLaMEM").addEventListener("click", () => runLaMEMSimulation(true));
+  document.getElementById("btnResetLevel").addEventListener("click", () => loadLevel(state.levelIdx));
+  document.getElementById("btnNextLevel").addEventListener("click", () => {
+    if (state.levelIdx < LEVELS.length - 1) loadLevel(state.levelIdx + 1);
+  });
+  document.getElementById("btnHint").addEventListener("click", () => {
+    state.showHint = !state.showHint;
+    evaluateTargets();
+  });
+
+  // Playback controls
+  document.getElementById("rngTime").addEventListener("input", (e) => {
+    stopPlayback();
+    state.currentStep = parseInt(e.target.value, 10);
+    updateTimeReadout();
+    if (state.appMode === "game") evaluateTargets();
+    renderCanvas();
+  });
+
+  document.getElementById("btnStepReset").addEventListener("click", () => {
+    stopPlayback();
+    state.currentStep = 0;
+    updateTimeReadout();
+    if (state.appMode === "game") evaluateTargets();
+    renderCanvas();
+  });
+
+  document.getElementById("btnPlayPause").addEventListener("click", () => {
+    if (state.isPlaying) { stopPlayback(); return; }
+    if (state.currentStep >= state.nstepMax) state.currentStep = 0;
+    state.isPlaying = true;
+    document.getElementById("btnPlayPause").textContent = "⏸ Pause";
+    state.playTimer = setInterval(() => {
+      if (state.currentStep >= state.nstepMax) { stopPlayback(); return; }
+      state.currentStep++;
+      updateTimeReadout();
+      if (state.appMode === "game") evaluateTargets();
+      renderCanvas();
+    }, 180);
+  });
+
+  // Undo / Redo
+  document.getElementById("btnUndo").addEventListener("click", () => {
+    if (!state.history.length) return;
+    state.redoStack.push(JSON.stringify({
+      phases: state.phases, geoms: state.geoms, exx: state.exx, nstepMax: state.nstepMax, dtMyr: state.dtMyr
+    }));
+    const prev = JSON.parse(state.history.pop());
+    Object.assign(state, prev);
+    updateHistoryButtons();
+    renderPhaseSwatches(); renderGeomList(); renderPhaseInspector(); runLaMEMSimulation(true);
+  });
+
+  document.getElementById("btnRedo").addEventListener("click", () => {
+    if (!state.redoStack.length) return;
+    state.history.push(JSON.stringify({
+      phases: state.phases, geoms: state.geoms, exx: state.exx, nstepMax: state.nstepMax, dtMyr: state.dtMyr
+    }));
+    const next = JSON.parse(state.redoStack.pop());
+    Object.assign(state, next);
+    updateHistoryButtons();
+    renderPhaseSwatches(); renderGeomList(); renderPhaseInspector(); runLaMEMSimulation(true);
+  });
+
+  // Add Phase in Sandbox
+  document.getElementById("btnAddPhase").addEventListener("click", () => {
+    const inp = document.getElementById("inpNewPhase");
+    const name = inp.value.trim().replace(/[^a-zA-Z0-9_]/g, "");
+    if (!name) return;
+    pushHistory();
+    const maxId = state.phases.reduce((m, p) => Math.max(m, p.id), 0);
+    const id = maxId + 1;
+    const color = EXTRA_COLORS[id % EXTRA_COLORS.length];
+    state.phases.push({ id, name, rho: 3000, eta: 1e20, color });
+    state.activePhaseId = id;
+    inp.value = "";
+    renderPhaseSwatches(); renderPhaseInspector(); syncCodeFromState();
+    logMsg(`Added Phase ${id}: "${name}". Use Add Box/Sphere to draw with it!`);
+  });
+
+  // Two-Way Julia Code Editor
+  let codeTimer = null;
+  const codeEditor = document.getElementById("codeEditor");
+  document.getElementById("chkAutoCodeSync").addEventListener("change", (e) => {
+    state.autoCodeSync = e.target.checked;
+  });
+  codeEditor.addEventListener("input", () => {
+    if (state.appMode !== "sandbox" || !state.autoCodeSync) return;
+    clearTimeout(codeTimer);
+    codeTimer = setTimeout(() => applyJuliaCodeToState(codeEditor.value, false), 280);
+  });
+  document.getElementById("btnRunCode").addEventListener("click", () => {
+    pushHistory();
+    applyJuliaCodeToState(codeEditor.value, true);
+  });
+  document.getElementById("btnCopyCode").addEventListener("click", () => {
+    const code = codeEditor.value;
+    const btn = document.getElementById("btnCopyCode");
+    const done = () => {
+      btn.textContent = "✓ Copied!";
+      setTimeout(() => { btn.textContent = "📋 Copy Julia"; }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(done).catch(() => fallbackCopy(code, done));
+    } else fallbackCopy(code, done);
+  });
+  function fallbackCopy(text, cb) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (_) {}
+    document.body.removeChild(ta); cb();
+  }
+
+  // Publication Plot Modal
+  const plotModal = document.getElementById("plotModal");
+  document.getElementById("btnExportPlot").addEventListener("click", () => {
+    const url = generatePublicationPlot();
+    state.lastPlotUrl = url;
+    document.getElementById("plotPreviewImg").src = url;
+    plotModal.classList.add("open");
+    triggerPngDownload(url);
+    logMsg("Generated publication cross-section PNG!");
+  });
+  document.getElementById("btnDownloadPlotNow").addEventListener("click", () => {
+    if (state.lastPlotUrl) triggerPngDownload(state.lastPlotUrl);
+  });
+  document.getElementById("btnClosePlot").addEventListener("click", () => plotModal.classList.remove("open"));
+  plotModal.addEventListener("click", (e) => { if (e.target === plotModal) plotModal.classList.remove("open"); });
+
+  // Guide Modal
+  const guideModal = document.getElementById("guideModal");
+  document.getElementById("btnGuide").addEventListener("click", () => guideModal.classList.add("open"));
+  document.getElementById("btnCloseGuide").addEventListener("click", () => guideModal.classList.remove("open"));
+  guideModal.addEventListener("click", (e) => { if (e.target === guideModal) guideModal.classList.remove("open"); });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", startLaMEMStudio);
+} else {
+  startLaMEMStudio();
+}
+</script>
+</body>
+</html>
